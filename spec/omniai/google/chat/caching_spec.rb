@@ -146,6 +146,15 @@ RSpec.describe OmniAI::Google::Chat, "caching" do # rubocop:disable RSpec/Descri
         2.times { client.chat(prompt, model:, cache: true) }
         expect(a_request(:post, create_url)).to have_been_made.once
       end
+
+      it "adds the create to the response that made it" do
+        expect(client.chat(prompt, model:, cache: true).data["cachedContent"]).to eql(JSON.parse(created.to_json))
+      end
+
+      it "doesn't add it to a response that reuses the cache" do
+        client.chat(prompt, model:, cache: true)
+        expect(client.chat(prompt, model:, cache: true).data).not_to have_key("cachedContent")
+      end
     end
 
     context "with a ttl" do
@@ -226,6 +235,35 @@ RSpec.describe OmniAI::Google::Chat, "caching" do # rubocop:disable RSpec/Descri
         expect(a_request(:post,
           generate).with(body: hash_including(cachedContent: "cachedContents/abc"))).to have_been_made.once
       end
+
+      it "doesn't add a create that finishes after the response" do
+        expect(client.chat(prompt, model:, cache: true).data).not_to have_key("cachedContent")
+      end
+    end
+
+    context "when two chats wait on one create" do
+      before do
+        stub_request(:post, create_url).to_return do
+          sleep 0.2
+          { status: 200, body: created.to_json, headers: { "Content-Type" => "application/json" } }
+        end
+        stub_request(:post, generate).to_return_json(body: ok)
+      end
+
+      # Its own prompt, so no create left running by another example shares the key.
+      let(:prompt) do
+        OmniAI::Chat::Prompt.build do |prompt|
+          prompt.system("Be brief.")
+          prompt.user("Static template.")
+          prompt.user("Page 1.")
+        end
+      end
+
+      it "adds it to the response of the chat that started it only" do
+        responses = Array.new(2) { Thread.new { client.chat(prompt, model:, cache: true) } }.map(&:value)
+        expect(responses.count { |response| response.data.key?("cachedContent") }).to be(1)
+        expect(a_request(:post, create_url)).to have_been_made.once
+      end
     end
 
     context "when the cache is gone" do
@@ -239,6 +277,10 @@ RSpec.describe OmniAI::Google::Chat, "caching" do # rubocop:disable RSpec/Descri
 
       it "retries once uncached" do
         expect(client.chat(prompt, model:, cache: true).text).to eql("Hi")
+      end
+
+      it "still adds the create, which was billed" do
+        expect(client.chat(prompt, model:, cache: true).data).to have_key("cachedContent")
       end
 
       it "evicts the cache so the next chat creates one" do
@@ -327,6 +369,11 @@ RSpec.describe OmniAI::Google::Chat, "caching" do # rubocop:disable RSpec/Descri
         expect(client.chat(prompt, model:, cache: true, stream:).text).to eql("Hi")
       end
 
+      it "adds the create to a streamed response" do
+        stub_request(:post, stream_url).to_return(body: sse)
+        expect(client.chat(prompt, model:, cache: true, stream:).data).to have_key("cachedContent")
+      end
+
       it "retries once uncached when the cache is gone" do
         stub_request(:post, stream_url).with(body: hash_including(cachedContent: "cachedContents/abc"))
           .to_return(status: 404, body: "{}")
@@ -361,6 +408,11 @@ RSpec.describe OmniAI::Google::Chat, "caching" do # rubocop:disable RSpec/Descri
         expect(a_request(:post, create_url)).to have_been_made.once
         expect(a_request(:post, generate).with { |r| body_of(r)[:cachedContent] && body_of(r)[:contents].length == 3 })
           .to have_been_made.once
+      end
+
+      it "adds the create to the first round only" do
+        response = client.chat(prompt, model:, cache: true, tools: [weather])
+        expect(response.response_chain.map { |link| link.data.key?("cachedContent") }).to eql([true, false])
       end
 
       it "sends the later rounds uncached once the cache is gone" do

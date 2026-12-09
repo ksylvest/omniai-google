@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.28.0
+
+### Added
+
+- `cache:` reports the caches it creates. The response of the chat that made a create carries the new `cachedContents` resource in `data["cachedContent"]` (its `usageMetadata.totalTokenCount`, `createTime` and `expireTime`), so a caller can record the create's input tokens and storage from the request it already made. A chat that reuses the cache or waited on another chat's create doesn't carry it, and neither does a create that finishes after the response or a TTL extension.
+
 ## 3.27.0
 
 ### Added
