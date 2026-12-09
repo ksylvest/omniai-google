@@ -139,6 +139,17 @@ module OmniAI
         CONTEXT
       end
 
+      # A `cache:` create this chat started and that finished in time is added to the response as `cachedContent`.
+      #
+      # @param response [HTTP::Response]
+      #
+      # @return [OmniAI::Chat::Response]
+      def parse!(response:)
+        completion = super
+        completion.data["cachedContent"] = @cache_created.data if @cache_created
+        completion
+      end
+
       # @return [HTTP::Response]
       def request!
         resolve_cache! if @cache && !@cache_resolved
@@ -262,6 +273,7 @@ module OmniAI
 
       # Finds or creates the cache for this prompt's cacheable part (`cache:`). Sends uncached when there is nothing
       # to cache, the model or prompt can't be cached, or a create is still pending after `config.cache_wait`.
+      # The block runs only for the chat whose fetch started the create, so only that chat's response carries it.
       def resolve_cache!
         @cache_resolved = true
         messages = @prompt.messages.reject(&:system?)
@@ -275,7 +287,7 @@ module OmniAI
 
         name = CacheRegistry.instance.fetch(@cache_key, client: @client, ttl:,
           wait: OmniAI::Google.config.cache_wait) do
-          Cache.create(prompt, client: @client, model: @model, ttl:, tools: @tools)
+          @cache_created = Cache.create(prompt, client: @client, model: @model, ttl:, tools: @tools)
         end
         @cache_use = { name:, skip: cached.length } if name
       end
