@@ -246,7 +246,7 @@ Any change to the cached part is a new cache, so put what varies (per-request va
 response.response_chain.sum { |r| r.data.dig("usageMetadata", "cachedContentTokenCount").to_i }
 ```
 
-A `cache:` create is billed too: its tokens at the input rate, plus storage for its TTL. The response of the chat that made the create carries the new `cachedContents` resource as `cachedContent`, with its `usageMetadata`, `createTime` and `expireTime`. Chats that reuse the cache, or that waited on another chat's create, don't carry it. Neither does a create that finishes after the response (one that outlasts `config.cache_wait`), nor a TTL extension:
+A `cache:` create is billed too: its tokens at the input rate, plus storage for its TTL. The response of the chat that made the create carries the new `cachedContents` resource as `cachedContent` (set by the gem, not Google), with its `usageMetadata`, `createTime` and `expireTime`. Chats that reuse the cache, or that waited on another chat's create, don't carry it. Neither does a create that finishes after the response (one that outlasts `config.cache_wait`), nor a TTL extension:
 
 ```ruby
 created = response.response_chain.filter_map { |r| r.data["cachedContent"] }
