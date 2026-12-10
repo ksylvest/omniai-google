@@ -139,7 +139,9 @@ module OmniAI
         CONTEXT
       end
 
-      # A `cache:` create this chat started and that finished in time is added to the response as `cachedContent`.
+      # A `cache:` create this chat started is added to the response as `cachedContent` (a key set by the gem, not
+      # Google). It is set on the registry's thread: a create that outlasts `cache_wait` but lands before this parse
+      # is still added, which is right since it is billed either way.
       #
       # @param response [HTTP::Response]
       #
