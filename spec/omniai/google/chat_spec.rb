@@ -30,6 +30,10 @@ RSpec.describe OmniAI::Google::Chat do
       expect(described_class::Model::GEMINI_4_NEON).to eq("gemini-4-neon")
     end
 
+    it "has GEMINI_HELIUM" do
+      expect(described_class::Model::GEMINI_HELIUM).to eq("gemini-helium")
+    end
+
     it "keeps GEMINI_FLASH on gemini-3.8-flash" do
       expect(described_class::Model::GEMINI_FLASH).to eq("gemini-3.8-flash")
     end
@@ -379,6 +383,32 @@ RSpec.describe OmniAI::Google::Chat do
         stub_request(:post, "https://generativelanguage.googleapis.com/v1beta/models/#{model}:generateContent?key=...")
           .with(body: {
             generationConfig: { thinkingConfig: { includeThoughts: true, thinkingLevel: "XHIGH" } },
+            contents: [
+              { role: "user", parts: [{ text: "Tell me a joke!" }] },
+            ],
+          })
+          .to_return_json(body: {
+            candidates: [{
+              content: {
+                role: "assistant",
+                parts: [{ text: "Two elephants fall off a cliff. Boom! Boom!" }],
+              },
+            }],
+          })
+      end
+
+      it { expect(completion.text).to eql("Two elephants fall off a cliff. Boom! Boom!") }
+    end
+
+    context "with thinking: { effort: 'minimal' } option" do
+      subject(:completion) { described_class.process!(prompt, client:, model:, thinking: { effort: "minimal" }) }
+
+      let(:prompt) { "Tell me a joke!" }
+
+      before do
+        stub_request(:post, "https://generativelanguage.googleapis.com/v1beta/models/#{model}:generateContent?key=...")
+          .with(body: {
+            generationConfig: { thinkingConfig: { includeThoughts: true, thinkingLevel: "MINIMAL" } },
             contents: [
               { role: "user", parts: [{ text: "Tell me a joke!" }] },
             ],

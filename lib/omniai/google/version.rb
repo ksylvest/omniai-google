@@ -2,6 +2,6 @@
 
 module OmniAI
   module Google
-    VERSION = "3.28.0"
+    VERSION = "3.29.0"
   end
 end
