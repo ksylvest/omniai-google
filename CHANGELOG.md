@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.29.0
+
+### Added
+
+- `Model::GEMINI_HELIUM` (`"gemini-helium"`, GA 2026-12-18), Google's successor to Hydrogen. `GEMINI_FLASH`, `GEMINI_PRO` and `DEFAULT_MODEL` are unchanged.
+
+  Google's notes: thinking levels `minimal` / `low` / `medium` / `high` (default) / `xhigh`, with `thinkingBudget` returning 400. One 1,048,576-token window shared by input, thinking and output, at most 65,536 output tokens per synchronous request. Implicit caching only (≥4,096 tokens); explicit `cachedContents` is unsupported, so `cache:` falls back uncached as on Hydrogen. `temperature` / `top_p` / `top_k` are ignored. PDFs default to rendered page images only, without extracted text. On Vertex it is served at `global` and `us` only, and Google limits it to verified enterprise customers.
+
+  Verified live through the gem on Vertex `us` (2026-12-18): text, usage, streaming, a tool round trip and a response schema, each answered by `gemini-helium`. `effort: "minimal"` and `"xhigh"` both return 200, and on one prompt used 156 and 391 thinking tokens. `cache: :system` gets one 400 `INVALID_ARGUMENT` create ("does not support explicit context caching"), and both chats run uncached with no second create.
+
 ## 3.28.0
 
 ### Added
